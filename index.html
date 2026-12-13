@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Information Systems Society</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@600&display=swap">
+<style>
+  :root{--bg:#e8f1fd;--card:#fff;--text:#10264d;--muted:#526079;--heading:#0b3d91;--accent:#1d4ed8;--line:#e6eaf2;--nav:#0b3d91}
+  body.dark{--bg:#0a1224;--card:#131f3a;--text:#e6eefc;--muted:#a3b3d1;--heading:#cfe0ff;--accent:#7fb0ff;--line:#26365c;--nav:#0d1a36}
+  body{margin:0;background:var(--bg);color:var(--text);font:14px Inter,Arial,sans-serif}
+  nav{position:relative;background:var(--nav);padding:14px 32px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px}
+  .brand{font:600 20px 'Space Grotesk',sans-serif;color:#fff}
+  #menuBtn{background:#fff;color:#0b3d91;border:0}
+  #menu{position:absolute;right:32px;top:64px;z-index:5;width:200px;padding:8px;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 28px rgba(5,12,30,.25)}
+  #menu button{display:block;width:100%;text-align:left;border:0}
+  [hidden]{display:none!important}
+  main{max-width:1200px;margin:auto;padding:32px 24px}
+  h1{margin:0;font:600 30px 'Space Grotesk',sans-serif;color:var(--heading)}
+  h2{margin:0 0 8px;font-size:17px}
+  header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:16px;margin-bottom:20px}
+  .card{background:var(--card);border-radius:12px;padding:20px;margin-bottom:16px;overflow-x:auto}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:16px;margin-bottom:16px}
+  .stats .card{margin:0}
+  .big{font:600 32px 'Space Grotesk',sans-serif;color:var(--accent);margin-top:8px}
+  .muted{color:var(--muted)}
+  .cols{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}
+  .wide{flex:2 1 420px;min-width:0}
+  .side{flex:1 1 260px;min-width:0}
+  .item{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:14px 0;border-top:1px solid var(--line)}
+  .item>div{flex:1 1 200px}
+  .between{display:flex;justify-content:space-between;gap:12px;padding:6px 0}
+  .bar{height:8px;border-radius:4px;background:var(--line);margin-bottom:8px}
+  .bar div{height:8px;border-radius:4px;background:var(--accent)}
+  button,select,input{min-height:44px;font:inherit;border-radius:8px;border:1px solid var(--accent);padding:0 14px;background:var(--card);color:var(--text)}
+  button{cursor:pointer;color:var(--accent);font-weight:600}
+  .primary{background:#1d4ed8;color:#fff;border:0}
+  .link{border:0;background:none;padding:0 8px}
+  table{width:100%;border-collapse:collapse}
+  th,td{text-align:left;padding:12px 8px;border-bottom:1px solid var(--line)}
+  form{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+  label{display:flex;flex-direction:column;gap:4px}
+  .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+  #qr{display:none;position:fixed;inset:0;z-index:10;background:rgba(5,12,30,.8);justify-content:center;align-items:center}
+  #qr>div{background:#fff;color:#10264d;border-radius:16px;padding:24px;text-align:center}
+  #qrBox{display:flex;justify-content:center;padding:16px}
+  #certs{display:none}
+  .cert{page-break-after:always;text-align:center;border:6px double #0b3d91;padding:60px 40px;margin:20px;color:#10264d}
+  .cert h1{color:#0b3d91;font-size:36px}
+  @media print{
+    body{background:#fff;color:#000}
+    nav,#msg,#qr,button,input{display:none!important}
+    body.certs main{display:none}
+    body.certs #certs{display:block}
+  }
+</style>
+</head>
+<body>
+<nav>
+  <div class="brand">Information Systems Society</div>
+  <button id="menuBtn" aria-expanded="false" hidden></button>
+  <div id="menu" hidden>
+    <button data-go="home">Dashboard</button>
+    <button data-go="events">Events</button>
+    <button data-go="forms">Forms</button>
+    <button data-go="out">Log out</button>
+  </div>
+</nav>
+<main>
+  <div id="msg" role="status" class="muted"></div>
+  <div id="view"></div>
+</main>
+<div id="certs"></div>
+
+<div id="qr">
+  <div>
+    <h3 id="qrTitle"></h3>
+    <div id="qrBox"></div>
+    <button id="qrSave">Download</button>
+    <button id="qrClose">Close</button>
+  </div>
+</div>
+
+<script src="https://accounts.google.com/gsi/client" async></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+// ===== FILL IN THESE TWO =====
+var CLIENT_ID = '363602443625-ccte9j00sjat8lih1b363ihiqvg29pnn.apps.googleusercontent.com';
+var SHEET_ID = '1jPxroaz9OxmY57dkED5G1fJ9idWqa5TSNENDz_ONUCU';
+// =============================
+
+var API = 'https://sheets.googleapis.com/v4/spreadsheets/';
+var token = null;
+var current = null; // the event being viewed
+var $ = function (id) { return document.getElementById(id); };
+
+// ---------- sign in ----------
+
+function showLogin(message) {
+  token = null;
+  $('menuBtn').hidden = true;
+  $('menu').hidden = true;
+  $('certs').innerHTML = '';
+  $('qr').style.display = 'none';
+  $('msg').textContent = message || '';
+  $('view').innerHTML = '<div class="card"><h1>Officer login</h1><p class="muted">Members don\'t need an account.</p>' +
+    '<button id="signin">Sign in with Google</button></div>';
+  $('signin').onclick = signIn;
+}
+
+function signIn() {
+  if (!window.google) { $('msg').textContent = 'Google is still loading. Try again.'; return; }
+  google.accounts.oauth2.initTokenClient({
+    client_id: CLIENT_ID,
+    scope: 'email https://www.googleapis.com/auth/spreadsheets',
+    callback: function (response) {
+      if (!response.access_token) { showLogin('Sign in was not completed.'); return; }
+      token = response.access_token;
+      checkOfficer();
+    }
+  }).requestAccessToken();
+}
+
+async function request(url, options) {
+  options = options || {};
+  options.headers = { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' };
+  var res = await fetch(url, options);
+  if (res.status === 401) { showLogin('Your session ended. Sign in again.'); throw new Error('Session ended'); }
+  if (res.status === 403) throw new Error('No access. Ask to have the sheet shared with you, and tick the Sheets permission when signing in.');
+  if (!res.ok) throw new Error('Google error ' + res.status + '. Check SHEET_ID and the tab names.');
+  return res.json();
+}
+
+async function checkOfficer() {
+  await run(async function () {
+    var me = await request('https://www.googleapis.com/oauth2/v3/userinfo');
+    var data = await load();
+    var ok = data.Officers.some(function (o) { return clean(o['Email']) === clean(me.email); });
+    if (!ok) { showLogin('Access denied. Your email is not in the Officers tab.'); return; }
+    $('menuBtn').hidden = false;
+    showHome();
+  });
+  if (token && $('menuBtn').hidden) showLogin($('msg').textContent);
+}
+
+// Runs a task and shows loading and error messages.
+async function run(task) {
+  $('msg').textContent = 'Loading...';
+  try {
+    await task();
+    if ($('msg').textContent === 'Loading...') $('msg').textContent = '';
+  } catch (e) {
+    $('msg').textContent = e.message;
+  }
+}
+
+// ---------- reading the sheet ----------
+
+// Reads all four tabs as lists of objects keyed by the header titles.
+async function load() {
+  var names = ['Officers', 'Events', 'Attendance', 'Evaluation'];
+  var result = await request(API + SHEET_ID + '/values:batchGet?' +
+    names.map(function (n) { return 'ranges=' + n; }).join('&'));
+  var data = {};
+  result.valueRanges.forEach(function (range, index) {
+    var values = range.values || [[]];
+    var headers = values[0].map(function (h) { return String(h).trim(); });
+    data[names[index]] = values.slice(1).map(function (row, i) {
+      var item = { _row: i + 2, _headers: headers };
+      headers.forEach(function (h, c) { item[h] = String(row[c] || '').trim(); });
+      return item;
+    }).filter(function (item) {
+      return headers.some(function (h) { return item[h] !== ''; });
+    });
+  });
+  return data;
+}
+
+// Gets a value by the start of its header, so small wording changes don't break it.
+function get(row, start) {
+  var key = Object.keys(row).filter(function (k) {
+    return k.toLowerCase().indexOf(start.toLowerCase()) === 0;
+  })[0];
+  return key ? row[key] : '';
+}
+function clean(text) { return String(text || '').trim().toLowerCase().replace(/\s+/g, ' '); }
+
+// Keeps only the latest answer of each email.
+function latestByEmail(rows) {
+  var map = {};
+  rows.forEach(function (r) { map[clean(r['Email Address'])] = r; });
+  return Object.values(map);
+}
+function average(list) {
+  return list.length ? list.reduce(function (a, b) { return a + b; }, 0) / list.length : null;
+}
+// "4 - Outstanding" gives 4. Two ticked ratings are averaged.
+function score(text) {
+  var found = String(text).match(/[1-4](?=\s*-)/g);
+  return found ? average(found.map(Number)) : null;
+}
+// Average of every rating question in a set of evaluation rows.
+function ratings(rows) {
+  if (!rows.length) return { items: [], overall: null };
+  var all = [];
+  var items = rows[0]._headers.filter(function (h) { return /^I{1,2}\./.test(h); }).map(function (h) {
+    var scores = rows.map(function (r) { return score(r[h]); }).filter(function (s) { return s !== null; });
+    all = all.concat(scores);
+    var label = h.match(/\[([^\]]+)\]/);
+    return { section: h.split('[')[0].trim(), label: label ? label[1].trim() : h, value: average(scores) };
+  });
+  return { items: items, overall: average(all) };
+}
+function attendanceFor(data, name) {
+  return latestByEmail(data.Attendance.filter(function (r) {
+    return clean(get(r, 'Event/Class')) === clean(name) && clean(get(r, 'I agree')) !== 'no';
+  }));
+}
+function evaluationFor(data, name) {
+  return latestByEmail(data.Evaluation.filter(function (r) {
+    return clean(get(r, 'Title of Activity')) === clean(name);
+  }));
+}
+
+// ---------- screens ----------
+
+// Makes form answers safe to show on the page.
+function esc(text) {
+  var d = document.createElement('div');
+  d.textContent = text == null ? '' : text;
+  return d.innerHTML.replace(/"/g, '&quot;');
+}
+function num(n) { return n == null ? '-' : n.toFixed(2); }
+function stat(label, value) {
+  return '<div class="card"><div class="muted">' + label + '</div><div class="big">' + value + '</div></div>';
+}
+
+function themeButton() {
+  return '<button class="themeBtn">' + (document.body.classList.contains('dark') ? 'Light mode' : 'Dark mode') + '</button>';
+}
+function header(title, sub, buttons) {
+  return '<header><div><h1>' + esc(title) + '</h1><div class="muted">' + sub + '</div></div><div class="row">' +
+    themeButton() + (buttons || '') + '</div></header>';
+}
+// Puts a screen on the page and connects the common buttons.
+function draw(page, html) {
+  $('menuBtn').textContent = page + ' ▾';
+  $('view').innerHTML = html;
+  $('view').querySelectorAll('.themeBtn').forEach(function (b) {
+    b.onclick = function () {
+      document.body.classList.toggle('dark');
+      b.textContent = document.body.classList.contains('dark') ? 'Light mode' : 'Dark mode';
+    };
+  });
+  $('view').querySelectorAll('[data-id]').forEach(function (b) {
+    b.onclick = function () { showEvent(b.getAttribute('data-id')); };
+  });
+  $('view').querySelectorAll('.newBtn').forEach(function (b) { b.onclick = showNew; });
+}
+function bars(score) {
+  if (!score.items.length) return '<p class="muted">No evaluations yet.</p>';
+  return score.items.map(function (r) {
+    return '<div class="between"><span>' + esc(r.label) + '</span><b>' + num(r.value) + '</b></div>' +
+      '<div class="bar"><div style="width:' + (r.value || 0) * 25 + '%"></div></div>';
+  }).join('');
+}
+var newButton = '<button class="primary newBtn">+ New event</button>';
+
+function showHome() {
+  $('view').innerHTML = '';
+  return run(async function () {
+    var data = await load();
+    var totalAttendance = 0;
+    var allEvaluations = [];
+    var forms = [];
+    data.Events.slice().reverse().forEach(function (e) {
+      var attended = attendanceFor(data, e['Event name']).length;
+      var evaluations = evaluationFor(data, e['Event name']);
+      totalAttendance += attended;
+      allEvaluations = allEvaluations.concat(evaluations);
+      if (e['Status'] !== 'Closed') {
+        forms.push({ e: e, type: 'Attendance', count: attended, link: e['Attendance link'] });
+        forms.push({ e: e, type: 'Evaluation', count: evaluations.length, link: e['Evaluation link'] });
+      }
+    });
+    var today = new Date().toLocaleDateString('en-CA');
+    var upcoming = data.Events.filter(function (e) { return e['Date'] >= today; })
+      .sort(function (a, b) { return a['Date'].localeCompare(b['Date']); });
+    var score = ratings(allEvaluations);
+
+    var formRows = forms.map(function (f, i) {
+      return '<div class="item"><div><b>' + esc(f.e['Event name'] + ' ' + f.type) + '</b><div class="muted">' + f.type +
+        ' &middot; ' + f.count + ' responses</div></div><button class="link" data-id="' + esc(f.e['Event ID']) +
+        '">View</button><button class="link" data-qr="' + i + '">QR code</button></div>';
+    }).join('');
+
+    draw('Dashboard', header('Dashboard', 'Overview of your events', newButton) +
+      '<div class="stats">' + stat('Events', data.Events.length) + stat('Open forms', forms.length) +
+      stat('Total responses', totalAttendance + allEvaluations.length) + stat('Average rating (of 4)', num(score.overall)) +
+      '</div><div class="cols"><div class="card wide"><h2>Open forms</h2>' +
+      (formRows || '<p class="muted">No open forms. Add an event to start.</p>') + '</div><div class="side">' +
+      '<div class="card"><h2>Upcoming events</h2>' + (upcoming.map(function (e) {
+        return '<p><b>' + esc(e['Event name']) + '</b><br><span class="muted">' + esc(e['Date']) + '</span></p>';
+      }).join('') || '<p class="muted">None scheduled.</p>') + '</div>' +
+      '<div class="card"><h2>Evaluation ratings (out of 4)</h2>' + bars(score) + '</div></div></div>');
+
+    $('view').querySelectorAll('[data-qr]').forEach(function (b) {
+      b.onclick = function () {
+        var f = forms[b.getAttribute('data-qr')];
+        current = f.e;
+        showQr(f.type, f.link);
+      };
+    });
+  });
+}
+
+function showEvents() {
+  $('view').innerHTML = '';
+  return run(async function () {
+    var data = await load();
+    var rows = data.Events.slice().reverse().map(function (e) {
+      return '<tr><td><button data-id="' + esc(e['Event ID']) + '">' + esc(e['Event name']) + '</button></td><td>' +
+        esc(e['Date']) + '</td><td>' + attendanceFor(data, e['Event name']).length + '</td><td>' +
+        evaluationFor(data, e['Event name']).length + '</td><td>' + esc(e['Status']) + '</td></tr>';
+    }).join('');
+    draw('Events', header('Events', 'Click an event to see its results', newButton) +
+      '<div class="card"><table><tr><th>Event</th><th>Date</th><th>Attended</th><th>Evaluated</th><th>Status</th></tr>' +
+      (rows || '<tr><td colspan="5">No events yet.</td></tr>') + '</table></div>');
+  });
+}
+
+// 1st semester: August to December. 2nd semester: January to May.
+function semester(date) {
+  var month = Number(String(date).split('-')[1]);
+  if (month >= 8) return '1st';
+  return month >= 1 && month <= 5 ? '2nd' : 'Summer';
+}
+
+function showForms() {
+  $('view').innerHTML = '';
+  return run(async function () {
+    var data = await load();
+    // Year, course and section come from attendance. Evaluations are matched by email.
+    var forms = [];
+    data.Events.slice().reverse().forEach(function (e) {
+      var attendance = attendanceFor(data, e['Event name']);
+      var who = {};
+      attendance.forEach(function (r) { who[clean(r['Email Address'])] = r; });
+      forms.push({ e: e, type: 'Attendance', people: attendance });
+      forms.push({ e: e, type: 'Evaluation', people: evaluationFor(data, e['Event name']).map(function (r) {
+        return who[clean(r['Email Address'])] || {};
+      }) });
+    });
+    function select(id, label, options) {
+      return '<select id="' + id + '" aria-label="' + label + '"><option value="">' + label + '</option>' +
+        options.map(function (o) { return '<option>' + o + '</option>'; }).join('') + '</select>';
+    }
+    draw('Forms', header('Forms', 'Search and filter responses') +
+      '<div class="row" style="margin-bottom:16px"><input id="q" type="search" placeholder="Search forms or events" aria-label="Search">' +
+      select('sem', 'All semesters', ['1st', '2nd', 'Summer']) +
+      select('year', 'All year levels', ['1st Year', '2nd Year', '3rd Year', '4th Year']) +
+      select('course', 'All courses', ['BSIS', 'BSSW', 'BSEntrep', 'BSPA']) +
+      select('sec', 'All sections', ['A', 'B', 'C', 'D']) +
+      '</div><div class="card"><table><thead><tr><th>Form</th><th>Semester</th><th>Responses</th><th>Status</th></tr></thead><tbody id="rows"></tbody></table></div>');
+
+    function filter() {
+      var q = clean($('q').value);
+      var checks = [['year', 'Year Level'], ['course', 'Course'], ['sec', 'Section']];
+      var shown = forms.filter(function (f) {
+        return clean(f.e['Event name'] + ' ' + f.type).indexOf(q) > -1 &&
+          (!$('sem').value || semester(f.e['Date']) === $('sem').value);
+      });
+      $('rows').innerHTML = shown.map(function (f, i) {
+        var count = f.people.filter(function (r) {
+          return checks.every(function (c) { return !$(c[0]).value || get(r, c[1]) === $(c[0]).value; });
+        }).length;
+        return '<tr><td><button class="link" data-id="' + esc(f.e['Event ID']) + '">' + esc(f.e['Event name'] + ' ' + f.type) +
+          '</button></td><td>' + semester(f.e['Date']) + '</td><td>' + count + '</td><td><button data-flip="' + i + '">' +
+          esc(f.e['Status']) + '</button></td></tr>';
+      }).join('') || '<tr><td colspan="4">No forms match.</td></tr>';
+      $('rows').querySelectorAll('[data-id]').forEach(function (b) {
+        b.onclick = function () { showEvent(b.getAttribute('data-id')); };
+      });
+      $('rows').querySelectorAll('[data-flip]').forEach(function (b) {
+        b.onclick = function () {
+          var e = shown[b.getAttribute('data-flip')].e;
+          updateEvent(e, 'Status', e['Status'] === 'Closed' ? 'Open' : 'Closed', showForms);
+        };
+      });
+    }
+    ['q', 'sem', 'year', 'course', 'sec'].forEach(function (id) { $(id).oninput = filter; });
+    filter();
+  });
+}
+
+function showEvent(id) {
+  $('view').innerHTML = '';
+  return run(async function () {
+    var data = await load();
+    var e = data.Events.filter(function (x) { return x['Event ID'] === id; })[0];
+    if (!e) throw new Error('Event not found');
+    current = e;
+    var attendance = attendanceFor(data, e['Event name']);
+    var evaluations = evaluationFor(data, e['Event name']);
+    var done = {};
+    evaluations.forEach(function (r) { done[clean(r['Email Address'])] = true; });
+
+    var courses = {};
+    var missing = 0;
+    var names = [];
+    var people = attendance.map(function (r) {
+      var course = get(r, 'Course') || 'Not given';
+      courses[course] = (courses[course] || 0) + 1;
+      var evaluated = done[clean(r['Email Address'])];
+      if (!evaluated) missing++;
+      else names.push(get(r, 'Full Name'));
+      return '<tr><td>' + esc(get(r, 'Full Name')) + '</td><td>' + esc(r['Email Address']) + '</td><td>' +
+        esc(course + ' ' + get(r, 'Year Level') + ' ' + get(r, 'Section')) + '</td><td>' +
+        (evaluated ? 'Submitted' : 'Not yet') + '</td><td>' + (evaluated ? 'Ready' : 'Locked') + '</td></tr>';
+    }).join('');
+
+    var score = ratings(evaluations);
+    var courseText = Object.keys(courses).map(function (c) {
+      return '<span>' + esc(c) + ' <b>' + courses[c] + '</b></span>';
+    }).join('');
+    function interest(answer) {
+      return evaluations.filter(function (r) { return clean(get(r, 'Is the activity')) === answer; }).length;
+    }
+    function list(rows, start) {
+      var items = rows.map(function (r) { return get(r, start); }).filter(Boolean);
+      return items.map(function (t) { return '<div class="item">' + esc(t) + '</div>'; }).join('') ||
+        '<p class="muted">None yet.</p>';
+    }
+    var closed = e['Status'] === 'Closed';
+
+    draw('Events', header(e['Event name'], esc(e['Date']) + ' &middot; ' + esc(e['Venue']),
+        '<button id="qrA">Attendance QR</button><button id="qrE">Evaluation QR</button><button id="pdf">Export report (PDF)</button>') +
+      '<div class="card row" style="justify-content:space-between"><div><b>Forms are ' + (closed ? 'closed' : 'open') +
+      '</b><div class="row muted">Deadline <input id="deadline" type="date" value="' + esc(e['Deadline']) + '"></div></div>' +
+      '<button id="status">' + (closed ? 'Reopen forms' : 'Close forms') + '</button></div>' +
+      '<div class="stats">' + stat('Attended', attendance.length) + stat('Evaluated', evaluations.length) +
+      stat('No evaluation yet', missing) + stat('Average rating (of 4)', num(score.overall)) + '</div>' +
+      '<div class="card"><h2>Ratings (4 Outstanding, 1 Fair)</h2>' + bars(score) +
+      '<p>Found the activity interesting: <b>Yes ' + interest('yes') + ', No ' + interest('no') + '</b></p></div>' +
+      '<div class="card"><h2>Attendance by course</h2><div class="row" style="gap:28px">' + (courseText || 'None yet.') + '</div></div>' +
+      '<div class="card"><h2>Feedback for the organizers</h2>' + list(attendance, 'Feedback') + '</div>' +
+      '<div class="card"><div class="row" style="justify-content:space-between"><h2>Attendance vs. evaluation</h2>' +
+      '<button id="cert">Generate certificates (' + names.length + ')</button></div>' +
+      '<table><tr><th>Full name</th><th>Email</th><th>Course and section</th><th>Evaluation</th><th>Certificate</th></tr>' +
+      people + '</table></div>' +
+      '<div class="card"><h2>What do you intend to do after this activity?</h2>' + list(evaluations, 'What do you intend') + '</div>');
+
+    $('qrA').onclick = function () { showQr('Attendance', e['Attendance link']); };
+    $('qrE').onclick = function () { showQr('Evaluation', e['Evaluation link']); };
+    $('status').onclick = function () { updateEvent(e, 'Status', closed ? 'Open' : 'Closed'); };
+    $('deadline').onchange = function () { updateEvent(e, 'Deadline', this.value); };
+    $('pdf').onclick = function () { window.print(); };
+    $('cert').onclick = function () { printCertificates(e, names); };
+  });
+}
+
+// Opens the print window. Choose "Save as PDF" to keep the certificates.
+function printCertificates(event, names) {
+  if (!names.length) { $('msg').textContent = 'No one is ready for a certificate yet.'; return; }
+  $('certs').innerHTML = names.map(function (name) {
+    return '<div class="cert"><p>Information Systems Society</p><h1>Certificate of Participation</h1><p>is given to</p><h2>' +
+      esc(name) + '</h2><p>for attending <b>' + esc(event['Event name']) + '</b> on ' + esc(event['Date']) + '.</p></div>';
+  }).join('');
+  document.body.classList.add('certs');
+  window.print();
+  document.body.classList.remove('certs');
+}
+
+// ---------- writing to the sheet ----------
+
+function updateEvent(event, field, value, after) {
+  return run(async function () {
+    var column = String.fromCharCode(65 + event._headers.indexOf(field));
+    await request(API + SHEET_ID + '/values/Events!' + column + event._row + '?valueInputOption=RAW',
+      { method: 'PUT', body: JSON.stringify({ values: [[value]] }) });
+    await (after ? after() : showEvent(event['Event ID']));
+  });
+}
+
+function addEvent(form) {
+  return run(async function () {
+    var data = await load();
+    var name = form.name.trim();
+    if (!name) throw new Error('Event name is required');
+    if (data.Events.some(function (e) { return clean(e['Event name']) === clean(name); })) {
+      throw new Error('An event with that name already exists');
+    }
+    var values = {
+      'Event ID': 'EV' + Date.now(), 'Event name': name, 'Date': form.date, 'Venue': form.venue,
+      'Duration': form.duration, 'Status': 'Open', 'Deadline': form.deadline,
+      'Attendance link': form.attendanceLink, 'Evaluation link': form.evaluationLink
+    };
+    var head = await request(API + SHEET_ID + '/values/Events!1:1');
+    var row = head.values[0].map(function (h) { return values[String(h).trim()] || ''; });
+    await request(API + SHEET_ID + '/values/Events:append?valueInputOption=RAW',
+      { method: 'POST', body: JSON.stringify({ values: [row] }) });
+    await showHome();
+  });
+}
+
+function showNew() {
+  function field(name, label, type, required) {
+    return '<label>' + label + '<input name="' + name + '" type="' + type + '"' + (required ? ' required' : '') + '></label>';
+  }
+  draw('Events', header('Add event', 'Use the same name as in your forms') + '<div class="card"><form id="form">' +
+    field('name', 'Event name (same as in your forms)', 'text', true) +
+    field('date', 'Date', 'date', true) + field('venue', 'Venue', 'text') +
+    field('duration', 'Duration', 'text') + field('deadline', 'Deadline', 'date') +
+    field('attendanceLink', 'Attendance form link', 'url', true) +
+    field('evaluationLink', 'Evaluation form link', 'url', true) +
+    '<button class="primary">Save event</button></form></div>');
+  $('form').onsubmit = function (ev) {
+    ev.preventDefault();
+    addEvent(Object.fromEntries(new FormData(ev.target)));
+  };
+}
+
+// ---------- QR, menu and theme ----------
+
+function showQr(type, link) {
+  if (!link) { $('msg').textContent = 'No ' + type + ' link saved for this event.'; return; }
+  $('qrTitle').textContent = current['Event name'] + ' - ' + type;
+  $('qrBox').innerHTML = '';
+  new QRCode($('qrBox'), { text: link, width: 280, height: 280 });
+  $('qr').style.display = 'flex';
+}
+$('qrClose').onclick = function () { $('qr').style.display = 'none'; };
+$('qrSave').onclick = function () {
+  var a = document.createElement('a');
+  a.href = $('qrBox').querySelector('canvas').toDataURL('image/png');
+  a.download = $('qrTitle').textContent + '.png';
+  a.click();
+};
+$('menuBtn').onclick = function () {
+  $('menu').hidden = !$('menu').hidden;
+  this.setAttribute('aria-expanded', !$('menu').hidden);
+};
+$('menu').querySelectorAll('button').forEach(function (b) {
+  b.onclick = function () {
+    $('menu').hidden = true;
+    $('menuBtn').setAttribute('aria-expanded', 'false');
+    var go = b.getAttribute('data-go');
+    if (go === 'out') showLogin('You are logged out.');
+    else ({ home: showHome, events: showEvents, forms: showForms })[go]();
+  };
+});
+showLogin();
+</script>
+</body>
+</html>
